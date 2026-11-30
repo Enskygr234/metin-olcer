@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Metin Ölçer</title>
+<meta name="description" content="Türkçe metnin okunabilirliğini, hece sayısını ve okuma süresini ölç.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%23b3261e'/><path d='M8 10h16M8 16h16M8 22h9' stroke='white' stroke-width='3'/></svg>">
+<style>
+:root{--z:#f7f8f6;--k:#fff;--y:#1d2521;--s:#5a665f;--c:#d5dbd7;--v:#b3261e}
+@media (prefers-color-scheme:dark){:root{--z:#151a18;--k:#1e2522;--y:#edf2ef;--s:#a3b0a9;--c:#37423d;--v:#ff8a80}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--z);color:var(--y);font:16px/1.55 'Segoe UI',system-ui,sans-serif}
+main{max-width:1080px;margin:auto;padding:28px 20px;display:grid;grid-template-columns:minmax(0,3fr) minmax(270px,2fr);gap:8px 32px}
+header{grid-column:1/-1}
+h1{margin:0;font-size:1.9rem;letter-spacing:-.02em}
+header p{margin:2px 0 14px;color:var(--s)}
+label{font-weight:600}
+textarea{display:block;width:100%;min-height:460px;margin-top:6px;padding:18px;border:1px solid var(--c);border-radius:6px;background:var(--k);color:inherit;font:1.1rem/1.75 Georgia,serif;resize:vertical}
+textarea:focus-visible,button:focus-visible{outline:3px solid var(--v);outline-offset:1px}
+.alt{display:flex;gap:8px;margin-top:10px}
+button{font:inherit;padding:7px 14px;border:1px solid var(--c);border-radius:6px;background:var(--k);color:inherit;cursor:pointer}
+button:hover{border-color:var(--v)}
+.puan{font-size:4.4rem;line-height:1;font-weight:700;color:var(--v);font-variant-numeric:tabular-nums}
+.duzey{font-size:1.2rem;font-weight:600}
+.cubuk{position:relative;height:8px;border-radius:4px;background:var(--c);margin:14px 0 4px}
+.cubuk i{position:absolute;inset:0 auto 0 0;border-radius:4px;background:var(--v);transition:width .25s}
+.uclar{display:flex;justify-content:space-between;color:var(--s);font-size:.85rem}
+dl{display:grid;grid-template-columns:1fr auto;margin:20px 0}
+dt,dd{margin:0;padding:7px 0;border-bottom:1px solid var(--c)}
+dd{text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
+h2{font-size:1rem;margin:20px 0 6px}
+ul{margin:0;padding:0;list-style:none}
+#sik{display:flex;flex-wrap:wrap;gap:4px 16px}
+#sik li{overflow-wrap:anywhere}
+#sik b{color:var(--v)}
+#uzun li{padding:8px 0;border-bottom:1px solid var(--c);color:var(--s);overflow-wrap:anywhere}
+@media (max-width:760px){main{grid-template-columns:minmax(0,1fr)}textarea{min-height:260px}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+  <header><h1>Metin Ölçer</h1><p>Yazdığın metin ne kadar kolay okunuyor? Metnin bu sayfadan dışarı gönderilmez.</p></header>
+  <section>
+    <label for="metin">Metnin</label>
+    <textarea id="metin" spellcheck="false" placeholder="Metnini buraya yaz ya da yapıştır."></textarea>
+    <div class="alt"><button id="ornek">Örnek metin</button><button id="temizle">Temizle</button></div>
+  </section>
+  <section aria-label="Sonuçlar">
+    <div class="puan" id="puan">–</div>
+    <div class="duzey" id="duzey">Metin bekleniyor</div>
+    <div class="cubuk"><i id="cubuk" style="width:0"></i></div>
+    <div class="uclar"><span>0, çok zor</span><span>100, çok kolay</span></div>
+    <dl id="liste"></dl>
+    <div id="sikKutu" hidden><h2>Sık geçen kelimeler</h2><ul id="sik"></ul></div>
+    <div id="uzunKutu" hidden><h2>Bölmeyi düşünebileceğin uzun cümleler</h2><ul id="uzun"></ul></div>
+  </section>
+</main>
+<script src="mantik.js"></script>
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+const ORNEK = `Kar bütün gece yağdı. Sabah kapıyı açtığımızda sokak bembeyazdı. Kedimiz eşikte durdu, patisini kara değdirdi ve hemen geri çekti.
+
+Dedem sobaya bir odun attı, çayı koydu ve pencerenin önüne oturup çocukluğunda köy yolları haftalarca kapandığı için komşuların birbirine ekmek, süt ve odun taşıdığı o uzun kışları anlatmaya başladı. Kar dinmişti. Biz hâlâ onu dinliyorduk.`;
+const sayi = (n, b = 0) => n.toLocaleString("tr-TR", { minimumFractionDigits: b, maximumFractionDigits: b });
+const sure = (s) => (s < 60 ? `${s} sn` : `${Math.floor(s / 60)} dk ${s % 60} sn`);
+
+function oge(etiket, metin) { const e = document.createElement(etiket); e.textContent = metin; return e; }
+
+function guncelle() {
+  const s = Metin.olc($("metin").value);
+  $("puan").textContent = s.puan ?? "–";
+  $("duzey").textContent = s.duzey ?? "Metin bekleniyor";
+  $("cubuk").style.width = `${s.puan ?? 0}%`;
+  $("liste").replaceChildren(...[
+    ["Kelime", sayi(s.kelime)], ["Cümle", sayi(s.cumle)], ["Hece", sayi(s.hece)], ["Karakter", sayi(s.karakter)],
+    ["Kelime başına hece", sayi(s.heceOrt, 2)], ["Cümle başına kelime", sayi(s.kelimeOrt, 1)],
+    ["Sessiz okuma", sure(s.okumaSn)], ["Sesli okuma", sure(s.konusmaSn)],
+  ].flatMap(([a, d]) => [oge("dt", a), oge("dd", d)]));
+  $("sikKutu").hidden = !s.sik.length;
+  $("sik").replaceChildren(...s.sik.map(([k, n]) => { const l = oge("li", k + " "); l.append(oge("b", n)); return l; }));
+  $("uzunKutu").hidden = !s.uzun.length;
+  $("uzun").replaceChildren(...s.uzun.map((u) => oge("li", `${u.kelime} kelime: ${u.metin.length > 160 ? u.metin.slice(0, 160) + "…" : u.metin}`)));
+}
+$("metin").oninput = guncelle;
+$("ornek").onclick = () => { $("metin").value = ORNEK; guncelle(); };
+$("temizle").onclick = () => { $("metin").value = ""; guncelle(); $("metin").focus(); };
+if (location.hash === "#ornek") $("metin").value = ORNEK;
+guncelle();
+</script>
+</body>
+</html>
